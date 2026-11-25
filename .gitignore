@@ -1,0 +1,12 @@
+# Only the app's own README.md (repo root) is tracked; ignore all others.
+**/README.md
+**/readme.md
+!/README.md
+
+# Local-only AI agent files and notes: never committed
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/.gemini/
+/.claude/
+/docs/

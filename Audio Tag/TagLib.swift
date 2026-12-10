@@ -50,26 +50,43 @@ enum Tagger {
         }
     }
 
-    /// Writes all fields of an M4A or WAV file as given (`""` clears a field; track and year as typed,
-    /// e.g. "3/12", "2024"). Artwork rules as in `writeMP3`.
+    /// Writes tags to an M4A or WAV file. Text fields (track and year as typed, e.g. "3/12", "2024"):
+    /// `nil` leaves the field unchanged, `""` clears it. Artwork rules as in `writeMP3`.
     ///
     /// The tags are written to a copy next to the file, which then replaces the original. The swap creates
     /// a new file, which is what makes Spotify's Local Files pick up the change at once.
-    static func writeReplacing(_ url: URL, _ v: TagValues, coverData: Data?, coverMime: String?,
-                               clearArtwork: Bool) throws {
+    static func writeReplacing(
+        _ url: URL,
+        title: String?,
+        artist: String?,
+        album: String?,
+        albumArtist: String?,
+        track: String?,
+        year: String?,
+        genre: String?,
+        comment: String?,
+        coverData: Data? = nil,
+        coverMime: String? = nil,
+        clearArtwork: Bool = false
+    ) throws {
         // Unique name, so two saves of the same file can't clobber each other's copy.
         let tmp = url.deletingPathExtension()
             .appendingPathExtension("\(UUID().uuidString.prefix(8)).tmp.\(url.pathExtension)")
         try FileManager.default.copyItem(at: url, to: tmp)  // a clone on APFS: instant, no extra space
         do {
-            let fields = [v.title, v.artist, v.album, v.albumArtist, v.track, v.genre, v.yearRecorded, v.comment]
-            let ok = withCStrings(fields) { c in
+            let ok = withCStrings([title, artist, album, albumArtist, track, genre, year, comment]) { c in
                 withCover(coverData, coverMime) { bytes, count, mime in
                     TLWriteTags(tmp.path, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7],
                                 bytes, Int32(count), mime, clearArtwork)
                 }
             }
             guard ok else { throw TagWriteError("Couldn't write the tags to \(url.lastPathComponent).") }
+            // Only swap in a copy that still parses with the same audio length (e.g. a full disk can leave
+            // it truncated without TagLib reporting an error).
+            let length = url.path.withCString { TLAudioLengthMs($0) }
+            guard length >= 0, tmp.path.withCString({ TLAudioLengthMs($0) }) == length else {
+                throw TagWriteError("Writing the tags to \(url.lastPathComponent) failed; the file was not changed.")
+            }
             _ = try FileManager.default.replaceItemAt(url, withItemAt: tmp)
         } catch {
             try? FileManager.default.removeItem(at: tmp)

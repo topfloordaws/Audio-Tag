@@ -158,7 +158,9 @@ struct TaggerTests {
         #expect(after != before)
     }
 
-    @Test func failedWriteLeavesTheFileAlone() throws {
+    /// A file TagLib can't parse is rejected and left untouched. (The length check that guards against a
+    /// truncated copy can't easily be triggered in a test.)
+    @Test func unreadableFileIsLeftAlone() throws {
         let dir = try TestFiles.folder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("not audio.m4a")

@@ -231,21 +231,31 @@ BOOL TLWriteTags(
     FileRef file(path, false);
     if (file.isNull()) return NO;
 
-    PropertyMap props = readProperties(file);
-    auto apply = [&props](const char *key, const char *value) {
-        if (!value) return;
-        if (value[0] == '\0') props.erase(key);
-        else props.replace(key, StringList(String(value, String::UTF8)));
+    // Applies only the given fields to a property map; everything else in it is kept as-is.
+    auto applyChanges = [&](PropertyMap props) {
+        auto apply = [&props](const char *key, const char *value) {
+            if (!value) return;
+            if (value[0] == '\0') props.erase(key);
+            else props.replace(key, StringList(String(value, String::UTF8)));
+        };
+        apply("TITLE", title);
+        apply("ARTIST", artist);
+        apply("ALBUM", album);
+        apply("ALBUMARTIST", albumArtist);
+        apply("TRACKNUMBER", track);
+        apply("GENRE", genre);
+        apply("DATE", year);
+        apply("COMMENT", comment);
+        return props;
     };
-    apply("TITLE", title);
-    apply("ARTIST", artist);
-    apply("ALBUM", album);
-    apply("ALBUMARTIST", albumArtist);
-    apply("TRACKNUMBER", track);
-    apply("GENRE", genre);
-    apply("DATE", year);
-    apply("COMMENT", comment);
-    file.setProperties(props);
+    if (auto *wav = dynamic_cast<RIFF::WAV::File *>(file.file())) {
+        // Update each of a WAV's two tags on its own, so a field changed in one isn't copied over a
+        // different value the other tag holds for an untouched field.
+        wav->ID3v2Tag()->setProperties(applyChanges(wav->ID3v2Tag()->properties()));
+        wav->InfoTag()->setProperties(applyChanges(wav->InfoTag()->properties()));
+    } else {
+        file.setProperties(applyChanges(file.properties()));
+    }
 
     if (coverData && coverDataSize > 0 && coverMimeType) {
         VariantMap picture;

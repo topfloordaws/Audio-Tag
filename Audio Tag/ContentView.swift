@@ -575,18 +575,20 @@ struct ContentView: View {
         duration = 0
     }
 
-    /// Writes `item`'s changed fields to its file, off the main thread. A field emptied in the editor clears
-    /// that tag; unchanged fields aren't rewritten, so values the editor shows simplified (e.g. track "3/12"
-    /// shown as 3, date "2024-05-01" as 2024, several artists) stay intact in the file.
-    private func writeTags(_ item: FileMetadata) async throws {
+    /// Writes `item`'s changed fields (plus any in `alwaysWrite`) to its file, off the main thread. A field
+    /// emptied in the editor clears that tag; unchanged fields aren't rewritten, so values the editor shows
+    /// simplified (e.g. track "3/12" shown as 3, date "2024-05-01" as 2024, several artists) stay intact.
+    private func writeTags(_ item: FileMetadata, alwaysWrite: Set<KeyPath<TagValues, String>> = []) async throws {
         let new = item.tagValues
         func changed(_ keyPath: KeyPath<TagValues, String>) -> String? {
-            item.savedValues?[keyPath: keyPath] == new[keyPath: keyPath] ? nil : new[keyPath: keyPath]
+            let unchanged = item.savedValues?[keyPath: keyPath] == new[keyPath: keyPath] && !alwaysWrite.contains(keyPath)
+            return unchanged ? nil : new[keyPath: keyPath]
         }
         let track = changed(\.track)?.trimmingCharacters(in: .whitespaces)
         let year = changed(\.yearRecorded)?.trimmingCharacters(in: .whitespaces)
         // Don't save (or show as saved) a track/year that can't be stored as a number.
-        let trackNumber = track.map { tagNumber($0, max: 65535) }
+        // M4A stores track numbers as signed 16-bit values.
+        let trackNumber = track.map { tagNumber($0, max: 32767) }
         let yearNumber = year.map { tagNumber($0, max: 9999) }
         if trackNumber == .some(nil) || yearNumber == .some(nil) {
             throw TagWriteError("Track and Year must be numbers (Track can also be like 3/12). Nothing was saved.")
@@ -619,7 +621,7 @@ struct ContentView: View {
         }
     }
 
-    private func applyTags(to item: FileMetadata) {
+    private func applyTags(to item: FileMetadata, alwaysWrite: Set<KeyPath<TagValues, String>> = []) {
         guard !savingURLs.contains(item.url) else { return }
         stopPlayback()  // the file is about to be rewritten
         savingURLs.insert(item.url)
@@ -627,7 +629,7 @@ struct ContentView: View {
         Task {
             defer { savingURLs.remove(item.url) }
             do {
-                try await writeTags(item)
+                try await writeTags(item, alwaysWrite: alwaysWrite)
                 markSaved(item)
                 status = "Tags updated"
             } catch {
@@ -642,6 +644,8 @@ struct ContentView: View {
     /// files one at a time and reports once all are done.
     private func applyBatch(_ urls: Set<URL>, _ batch: TagValues, _ image: NSImage?) {
         let cover = image?.toJPEGData()  // encoded once for the whole batch
+        let batchFields = Set(TagValues.fields.map { $0.keyPath as KeyPath<TagValues, String> }
+                                .filter { !batch[keyPath: $0].isEmpty })
 
         func overlay(_ item: inout FileMetadata) {
             var v = item.tagValues
@@ -685,7 +689,9 @@ struct ContentView: View {
 
                 savingURLs.insert(url)
                 do {
-                    try await writeTags(item)
+                    // Write every batch field, even where it matches the simplified display (e.g. track 3
+                    // on a file tagged 3/12).
+                    try await writeTags(item, alwaysWrite: batchFields)
                     markSaved(item)
                 } catch {
                     failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
@@ -721,7 +727,8 @@ struct ContentView: View {
         fileItems[idx].artworkData = nil; fileItems[idx].artworkMime = nil
         fileItems[idx].artworkCleared = true
         fileItems[idx].artworkVersion += 1
-        applyTags(to: fileItems[idx])
+        // Clear every field, including ones that only look empty (e.g. a track stored as 0/12).
+        applyTags(to: fileItems[idx], alwaysWrite: Set(TagValues.fields.map { $0.keyPath as KeyPath<TagValues, String> }))
     }
 
     /// Parses a track/year field: blank → 0 (clear), "3" or "3/12" → 3, anything else (e.g. "/12",

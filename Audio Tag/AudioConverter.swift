@@ -43,15 +43,18 @@ struct AudioConverter {
         }
     }
 
-    // Converts any audio file (WAV and MP3) → M4A (AAC 192 kbps)
+    // Converts any audio file (WAV and MP3) → M4A (AAC 192 kbps), keeping the cover art.
     func toM4A(
         input: URL,
         output: URL,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
+        // Without the explicit maps and stream copy, FFmpeg tries to re-encode an MP3's cover image as
+        // video and the conversion fails.
         let cmd = """
-        -y -i '\(input.path)' \
+        -y -i '\(input.path)' -map 0:a -map 0:v? \
         -codec:a aac -b:a 192k \
+        -c:v copy -disposition:v attached_pic \
         '\(output.path)'
         """
         FFmpegKit.executeAsync(cmd) { session in

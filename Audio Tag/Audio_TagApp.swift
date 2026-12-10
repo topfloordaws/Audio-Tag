@@ -27,6 +27,12 @@ struct Audio_TagApp: App {
                     NotificationCenter.default.post(name: NSNotification.Name("RefreshFolderMenuAction"), object: nil)
                 }
                 .keyboardShortcut("r", modifiers: [.command])
+
+                // Ignores the tag cache and reads every file again (last resort if the list looks stale).
+                Button("Reload All Tags") {
+                    NotificationCenter.default.post(name: NSNotification.Name("ReloadAllTagsMenuAction"), object: nil)
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
             }
             
             // Includes standard View menu commands like Toggle Sidebar/Fullscreen

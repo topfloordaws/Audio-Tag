@@ -65,7 +65,7 @@ struct TagCache {
     }
 
     /// Bump whenever the way tags are read changes, so caches written by older builds are discarded.
-    private static let version = 3
+    private static let version = 4
 
     private var entries: [String: Entry] = [:]
     var count: Int { entries.count }

@@ -72,6 +72,13 @@ enum Tagger {
         // Unique name, so two saves of the same file can't clobber each other's copy.
         let tmp = url.deletingPathExtension()
             .appendingPathExtension("\(UUID().uuidString.prefix(8)).tmp.\(url.pathExtension)")
+        // Rewriting can need a full copy of the file; don't start without room for it (a full disk can
+        // truncate the copy without TagLib reporting an error).
+        let values = try url.resourceValues(forKeys: [.fileSizeKey, .volumeAvailableCapacityForImportantUsageKey])
+        if let free = values.volumeAvailableCapacityForImportantUsage, let size = values.fileSize,
+           free < Int64(size) + 50_000_000 {
+            throw TagWriteError("Not enough free disk space to save \(url.lastPathComponent).")
+        }
         try FileManager.default.copyItem(at: url, to: tmp)  // a clone on APFS: instant, no extra space
         do {
             let ok = withCStrings([title, artist, album, albumArtist, track, genre, year, comment]) { c in

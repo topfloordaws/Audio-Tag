@@ -339,6 +339,9 @@ struct ContentView: View {
                 NotificationCenter.default.addObserver(forName: NSNotification.Name("RefreshFolderMenuAction"), object: nil, queue: .main) { _ in
                     if let folder = currentFolder { Task { await loadFiles(in: folder) } }
                 }
+                NotificationCenter.default.addObserver(forName: NSNotification.Name("ReloadAllTagsMenuAction"), object: nil, queue: .main) { _ in
+                    if let folder = currentFolder { Task { await loadFiles(in: folder, ignoreCache: true) } }
+                }
             }
             if isLoading {
                 Color.black.opacity(0.3)
@@ -350,6 +353,7 @@ struct ContentView: View {
                         ProgressView("Indexing Files…", value: Double(min(filesLoaded, filesTotal)), total: Double(filesTotal))
                             .progressViewStyle(.linear)
                             .frame(width: 200)
+                            .transaction { $0.animation = nil }
                         Text("\(min(filesLoaded, filesTotal)) of \(filesTotal) files")
                             .foregroundColor(.secondary)
                             .font(.callout)
@@ -397,7 +401,8 @@ struct ContentView: View {
 
     // MARK: - CONCURRENT LOADING (Lazy/Parallel Indexing)
 
-    private func loadFiles(in folder: URL) async {
+    /// - Parameter ignoreCache: read every file from disk (the fresh results still refill the cache).
+    private func loadFiles(in folder: URL, ignoreCache: Bool = false) async {
         await MainActor.run {
             self.fileItems = []
             self.filesLoaded = 0
@@ -406,48 +411,77 @@ struct ContentView: View {
             self.status = "Locating files..."
         }
 
-        let keys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
-        let urls = await Task.detached {
+        let keys: [URLResourceKey] = [.creationDateKey] + TagCache.stampKeys
+        let (urls, cache) = await Task.detached {
             let exts = ["mp3", "m4a", "wav"]
-            return (try? FileManager.default
+            let urls = (try? FileManager.default
                 .contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
                 .filter { exts.contains($0.pathExtension.lowercased()) }
             ) ?? []
+            // Only cache on drives that reliably report changes; elsewhere every file is read each time.
+            return (urls, TagCache.canCache(folder) ? TagCache.load() : nil)
         }.value
+        var tagCache = cache ?? TagCache()
+        let useCache = cache != nil
 
+        // Files whose modification date and size match the cache reuse their cached tags;
+        // only new or changed files are read from disk.
+        var localItems: [FileMetadata] = []
+        localItems.reserveCapacity(urls.count)
+        var toRead: [(url: URL, stamp: TagCache.Stamp?)] = []
+        for url in urls {
+            let values = try? url.resourceValues(forKeys: Set(keys))  // prefetched by contentsOfDirectory
+            let stamp = useCache ? TagCache.Stamp(values) : nil
+            if !ignoreCache, let stamp, var item = tagCache.lookup(url, stamp: stamp) {
+                item.dateCreated = values?.creationDate
+                item.dateModified = values?.contentModificationDate
+                localItems.append(item)
+            } else {
+                toRead.append((url, stamp))
+            }
+        }
+
+        let cachedCount = localItems.count
         await MainActor.run {
             self.filesTotal = urls.count
+            self.filesLoaded = cachedCount
             self.status = "Indexing..."
         }
 
-        // Isolate state mutation: Aggregate results locally to prevent SwiftUI Table thrashing
-        var localItems: [FileMetadata] = []
-        localItems.reserveCapacity(urls.count)
-
-        await withTaskGroup(of: FileMetadata?.self) { group in
+        await withTaskGroup(of: (FileMetadata?, TagCache.Stamp?).self) { group in
             let maxConcurrentTasks = 8
             var index = 0
-            
-            while index < min(maxConcurrentTasks, urls.count) {
-                let url = urls[index]
-                group.addTask { return await self.extractMetadata(for: url) }
+
+            func addNext() {
+                let (url, stamp) = toRead[index]
+                group.addTask { (await Self.extractMetadata(for: url), stamp) }
                 index += 1
             }
-            
-            for await result in group {
+            while index < min(maxConcurrentTasks, toRead.count) { addNext() }
+
+            // Publish progress about 100 times per folder instead of once per file,
+            // so the UI isn't flooded with redraws on large folders.
+            let progressStep = max(1, urls.count / 100)
+            var finished = cachedCount
+            for await (result, stamp) in group {
                 if let meta = result {
                     localItems.append(meta)
-                    await MainActor.run {
-                        self.filesLoaded += 1
-                    }
+                    if let stamp { tagCache.store(meta, stamp: stamp) }
                 }
-                
-                if index < urls.count {
-                    let url = urls[index]
-                    group.addTask { return await self.extractMetadata(for: url) }
-                    index += 1
+                finished += 1
+                if finished % progressStep == 0 || finished == urls.count {
+                    self.filesLoaded = finished
                 }
+
+                if index < toRead.count { addNext() }
             }
+        }
+
+        let countBefore = tagCache.count
+        tagCache.prune(folder: folder, keeping: urls)
+        if useCache && (!toRead.isEmpty || tagCache.count != countBefore) {
+            let finalCache = tagCache
+            Task.detached(priority: .utility) { finalCache.save() }
         }
 
         // Apply global state mutation exactly once
@@ -461,7 +495,9 @@ struct ContentView: View {
         }
     }
 
-    private func extractMetadata(for url: URL) async -> FileMetadata? {
+    /// Reads one file's tags. `nonisolated` so it runs on a background thread: as a `View`
+    /// method it would otherwise run on the main actor, serializing the reads and blocking the UI.
+    nonisolated private static func extractMetadata(for url: URL) async -> FileMetadata? {
         var item = FileMetadata(url: url)
         let resourceKeys: [URLResourceKey] = [.creationDateKey, .contentModificationDateKey]
         let resourceValues = try? url.resourceValues(forKeys: Set(resourceKeys))
@@ -964,7 +1000,7 @@ struct ContentView: View {
         // Read the converted file's tags: blank fields mean "clear" when MP3 tags are applied,
         // so listing it with empty metadata would let one edit erase tags the file already has.
         Task {
-            guard let newItem = await extractMetadata(for: url) else { return }
+            guard let newItem = await Self.extractMetadata(for: url) else { return }
             await MainActor.run {
                 guard !fileItems.contains(where: { $0.url == url }) else { return }
                 fileItems.append(newItem); fileItems.sort(using: sortOrder)

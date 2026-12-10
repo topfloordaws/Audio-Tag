@@ -10,10 +10,6 @@ import AppKit
 import AVFoundation
 import UniformTypeIdentifiers
 
-#if !targetEnvironment(simulator)
-import TagLib
-#endif
-
 struct FileMetadata: Identifiable, Hashable {
     let url: URL
     var title:        String = ""
@@ -42,11 +38,8 @@ struct FileMetadata: Identifiable, Hashable {
     /// True when the editor shows something the file doesn't have yet; Apply Tags is disabled otherwise.
     var hasUnsavedChanges: Bool { savedValues != tagValues || artworkChanged || artworkCleared }
 
-    // new
     var dateCreated:  Date?    = nil
     var dateModified: Date?    = nil
-    //var dateCreated: Date = .distantPast
-    //var dateModified: Date = .distantPast
 
     var sortableDateCreated: Date { dateCreated ?? .distantPast }
     var sortableDateModified: Date { dateModified ?? .distantPast }
@@ -87,8 +80,6 @@ struct ContentView: View {
     @State private var sortOrder:           [KeyPathComparator<FileMetadata>] = []
     // for loading popup
     @State private var isLoading = false
-    @State private var loadingProgress: Double = 0.0
-    @State private var loadingMessage: String = ""
     @State private var filesLoaded = 0
     @State private var filesTotal = 0
     // for search
@@ -507,14 +498,6 @@ struct ContentView: View {
         let ext = url.pathExtension.lowercased()
 
         if ext == "mp3" {
-            #if DEBUG
-            if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
-                item.title = url.lastPathComponent
-                return item
-            }
-            #endif
-            
-            #if !targetEnvironment(simulator)
             let tags = MP3Tagger.readAllTags(path: url.path)
             item.title        = tags.title
             item.artist       = tags.artist
@@ -525,7 +508,6 @@ struct ContentView: View {
             item.yearRecorded = tags.year > 0 ? "\(tags.year)" : ""
             item.comment      = tags.comment
             item.savedValues  = item.tagValues
-            #endif
         } else {
             let asset = AVURLAsset(url: url)
             if let common = try? await asset.load(.commonMetadata) {
@@ -839,7 +821,6 @@ struct ContentView: View {
                 return url.pathExtension.lowercased() == "png" ? "image/png" : "image/jpeg"
             }()
             
-            #if !targetEnvironment(simulator)
             // MP3 fields hold the file's full tag state, so write them as shown: an empty field clears that tag.
             let success = MP3Tagger.updateTags(
                 path:         current.url.path,
@@ -863,7 +844,6 @@ struct ContentView: View {
                 showingErrorAlert = true
                 status = "Update failed"
             }
-            #endif
 
         case "m4a":
             tagger.tagM4A(

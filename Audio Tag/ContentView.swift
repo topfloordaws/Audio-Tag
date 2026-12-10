@@ -10,93 +10,6 @@ import AppKit
 import AVFoundation
 import UniformTypeIdentifiers
 
-struct FileMetadata: Identifiable, Hashable {
-    let url: URL
-    var title:        String = ""
-    var artist:       String = ""
-    var album:        String = ""
-    var albumArtist:  String = ""
-    var track:        String = ""
-    var genre:        String = ""
-    var yearRecorded: String = ""
-    var comment:      String = ""
-    var artwork:      NSImage? = nil
-    var artworkURL:   URL?     = nil
-    var artworkData:  Data?    = nil
-    var artworkMime:  String?  = nil
-    /// Set by Clear Tags so the next apply removes embedded artwork (a nil `artwork` alone may just mean "not loaded yet").
-    var artworkCleared: Bool   = false
-    /// Set when new artwork is picked or pasted and not yet written to the file.
-    var artworkChanged: Bool   = false
-    /// Bumped on every artwork edit (pick, paste, clear, batch), so a slow artwork read started
-    /// before the edit can tell its result is stale.
-    var artworkVersion: Int    = 0
-    /// Text tags as last read from or written to the file; nil if unknown.
-    var savedValues:  TagValues? = nil
-
-    var tagValues: TagValues {
-        get {
-            TagValues(title: title, artist: artist, album: album, albumArtist: albumArtist,
-                      track: track, genre: genre, yearRecorded: yearRecorded, comment: comment)
-        }
-        set {
-            title = newValue.title; artist = newValue.artist; album = newValue.album
-            albumArtist = newValue.albumArtist; track = newValue.track; genre = newValue.genre
-            yearRecorded = newValue.yearRecorded; comment = newValue.comment
-        }
-    }
-    /// True when the editor shows something the file doesn't have yet; Apply Tags is disabled otherwise.
-    var hasUnsavedChanges: Bool { savedValues != tagValues || artworkChanged || artworkCleared }
-
-    var dateCreated:  Date?    = nil
-    var dateModified: Date?    = nil
-
-    var sortableDateCreated: Date { dateCreated ?? .distantPast }
-    var sortableDateModified: Date { dateModified ?? .distantPast }
-    
-    var dateCreatedString: String {
-        guard let dateCreated else { return "" }
-        return DateFormatter.localizedString(from: dateCreated, dateStyle: .short, timeStyle: .none)
-    }
-    var dateModifiedString: String {
-        guard let dateModified else { return "" }
-        return DateFormatter.localizedString(from: dateModified, dateStyle: .short, timeStyle: .none)
-    }
-
-    var id: URL { url }
-}
-
-struct TagValues: Hashable {
-    var title, artist, album, albumArtist, track, genre, yearRecorded, comment: String
-}
-
-// NSImage to JPEG Data helper for artwork copying
-extension NSImage {
-    func toJPEGData(compression: CGFloat = 0.95) -> Data? {
-        guard let tiff = self.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiff) else { return nil }
-        return bitmap.representation(using: .jpeg, properties: [.compressionFactor: compression])
-    }
-}
-
-/// MIME type for image bytes we embed: PNG if it has the PNG signature, otherwise JPEG.
-func imageMime(_ data: Data) -> String {
-    data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? "image/png" : "image/jpeg"
-}
-
-/// Writes artwork bytes to a uniquely named temp file (FFmpeg needs a file path to embed cover art).
-func writeTempArtwork(_ data: Data) -> URL? {
-    let url = FileManager.default.temporaryDirectory
-        .appendingPathComponent(UUID().uuidString)
-        .appendingPathExtension(imageMime(data) == "image/png" ? "png" : "jpg")
-    return (try? data.write(to: url)) == nil ? nil : url
-}
-
-struct TagWriteError: LocalizedError {
-    let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
-}
-
 struct ContentView: View {
     @State private var fileItems:           [FileMetadata] = []
     @State private var selectedIDs:         Set<URL>       = []
@@ -117,6 +30,7 @@ struct ContentView: View {
     // for search
     @State private var searchText: String = ""
     @State private var isSearching: Bool = false
+    @FocusState private var searchFocused: Bool
     // for output folder saving
     @State private var outputFolder: URL? = nil
     // for audio playback
@@ -140,30 +54,15 @@ struct ContentView: View {
     @State private var copyGeneration = 0
     
     var filteredItems: [FileMetadata] {
-        if searchText.isEmpty { return fileItems }
-        let q = searchText.lowercased()
+        guard !searchText.isEmpty else { return fileItems }
         return fileItems.filter { file in
-            file.url.lastPathComponent.lowercased().contains(q)
-            || file.title.lowercased().contains(q)
-            || file.artist.lowercased().contains(q)
-            || file.album.lowercased().contains(q)
-            || file.albumArtist.lowercased().contains(q)
+            [file.url.lastPathComponent, file.title, file.artist, file.album, file.albumArtist]
+                .contains { $0.range(of: searchText, options: .caseInsensitive) != nil }
         }
     }
 
     var body: some View {
         ZStack {
-            // Invisible buttons to act as Native Keyboard Shortcuts for File operations
-            Button("") { pickFolder() }
-                .keyboardShortcut("o", modifiers: .command)
-                .hidden()
-            
-            Button("") {
-                if let folder = currentFolder { Task { await loadFiles(in: folder) } }
-            }
-            .keyboardShortcut("r", modifiers: .command)
-            .hidden()
-
             HSplitView {
                 // Left Pane
                 ZStack {
@@ -198,6 +97,7 @@ struct ContentView: View {
                                     HStack {
                                         TextField("Search...", text: $searchText)
                                             .textFieldStyle(RoundedBorderTextFieldStyle())
+                                            .focused($searchFocused)
                                             .onSubmit { isSearching = false }
                                             .onExitCommand {
                                                 isSearching = false
@@ -286,11 +186,11 @@ struct ContentView: View {
                         TableColumn("Year Recorded", value: \.yearRecorded)
                             .width(min: 60, ideal: 90, max: 140)
                         TableColumn("Date Created", value: \.sortableDateCreated) { item in
-                            Text(item.dateCreatedString)
+                            Text(item.dateCreated?.formatted(date: .numeric, time: .omitted) ?? "")
                         }
                             .width(min: 60, ideal: 80, max: 140)
                         TableColumn("Date Modified", value: \.sortableDateModified) { item in
-                            Text(item.dateModifiedString)
+                            Text(item.dateModified?.formatted(date: .numeric, time: .omitted) ?? "")
                         }
                             .width(min: 60, ideal: 80, max: 140)
 
@@ -310,28 +210,24 @@ struct ContentView: View {
                 .frame(minWidth: 600, maxWidth: .infinity)
             }
             .frame(minWidth: 1000, minHeight: 500)
-            .onAppear {
-                NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-                    if event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "f" {
-                        isSearching = true
-                        return nil // Prevents default handling
-                    }
-                    if isSearching && event.keyCode == 53 { // 53 is Escape key
-                        isSearching = false
-                        searchText = ""
-                        return nil
-                    }
-                    return event
-                }
-                NotificationCenter.default.addObserver(forName: NSNotification.Name("OpenFolderMenuAction"), object: nil, queue: .main) { _ in
-                    pickFolder()
-                }
-                NotificationCenter.default.addObserver(forName: NSNotification.Name("RefreshFolderMenuAction"), object: nil, queue: .main) { _ in
-                    if let folder = currentFolder { Task { await loadFiles(in: folder) } }
-                }
-                NotificationCenter.default.addObserver(forName: NSNotification.Name("ReloadAllTagsMenuAction"), object: nil, queue: .main) { _ in
-                    if let folder = currentFolder { Task { await loadFiles(in: folder, ignoreCache: true) } }
-                }
+            // Menu commands (File / Edit menus in Audio_TagApp). onReceive unsubscribes automatically.
+            .onReceive(NotificationCenter.default.publisher(for: .openFolder)) { _ in pickFolder() }
+            .onReceive(NotificationCenter.default.publisher(for: .refreshFolder)) { _ in
+                if let folder = currentFolder { Task { await loadFiles(in: folder) } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .reloadAllTags)) { _ in
+                if let folder = currentFolder { Task { await loadFiles(in: folder, ignoreCache: true) } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .find)) { _ in
+                guard currentFolder != nil else { return }
+                isSearching = true
+                searchFocused = true
+            }
+            // Escape closes the search even when focus has moved to another field.
+            .onExitCommand {
+                guard isSearching else { return }
+                isSearching = false
+                searchText = ""
             }
             if isLoading {
                 Color.black.opacity(0.3)
@@ -359,11 +255,7 @@ struct ContentView: View {
             }
         }
         .alert("Error Encountered", isPresented: $showingErrorAlert) {
-            Button("OK", role: .cancel) {
-                if status == "Update failed" || status == "Conversion failed" {
-                    status = "Ready"
-                }
-            }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(alertMessage)
         }
@@ -395,13 +287,11 @@ struct ContentView: View {
     private func loadFiles(in folder: URL, ignoreCache: Bool = false) async {
         loadGeneration += 1
         let generation = loadGeneration
-        await MainActor.run {
-            self.fileItems = []
-            self.filesLoaded = 0
-            self.filesTotal = 0
-            self.isLoading = true
-            self.status = "Locating files..."
-        }
+        fileItems = []
+        filesLoaded = 0
+        filesTotal = 0
+        isLoading = true
+        status = "Locating files..."
 
         let keys: [URLResourceKey] = [.creationDateKey] + TagCache.stampKeys
         let (urls, cache) = await Task.detached {
@@ -435,11 +325,9 @@ struct ContentView: View {
         }
 
         let cachedCount = localItems.count
-        await MainActor.run {
-            self.filesTotal = urls.count
-            self.filesLoaded = cachedCount
-            self.status = "Indexing..."
-        }
+        filesTotal = urls.count
+        filesLoaded = cachedCount
+        status = "Indexing..."
 
         await withTaskGroup(of: (FileMetadata?, TagCache.Stamp?).self) { group in
             let maxConcurrentTasks = 8
@@ -463,7 +351,7 @@ struct ContentView: View {
                 }
                 finished += 1
                 if generation == loadGeneration, finished % progressStep == 0 || finished == urls.count {
-                    self.filesLoaded = finished
+                    filesLoaded = finished
                 }
 
                 if index < toRead.count { addNext() }
@@ -479,14 +367,10 @@ struct ContentView: View {
 
         guard generation == loadGeneration else { return }
         // Apply global state mutation exactly once
-        await MainActor.run {
-            self.fileItems = localItems
-            if !self.sortOrder.isEmpty {
-                self.fileItems.sort(using: self.sortOrder)
-            }
-            self.isLoading = false
-            self.status = "Ready: \(self.fileItems.count) files"
-        }
+        fileItems = localItems
+        if !sortOrder.isEmpty { fileItems.sort(using: sortOrder) }
+        isLoading = false
+        status = "Ready: \(fileItems.count) files"
     }
 
     /// Reads one file's tags. `nonisolated` so it runs on a background thread: as a `View`
@@ -549,85 +433,19 @@ struct ContentView: View {
     @ViewBuilder
     private func metadataEditor(for file: FileMetadata) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Group {
-                Text("Title")
+            ForEach(TagValues.fields, id: \.label) { field in
+                Text(field.label)
                     .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.title, in: file))
+                TextField("", text: binding(for: file.url, (\FileMetadata.tagValues).appending(path: field.keyPath)))
                     .textFieldStyle(RoundedBorderTextFieldStyle())
             }
-            Group {
-                Text("Artist")
-                    .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.artist, in: file))
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            Group {
-                Text("Album")
-                    .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.album, in: file))
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            Group {
-                Text("Album Artist")
-                    .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.albumArtist, in: file))
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            Group {
-                Text("Track")
-                    .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.track, in: file))
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            Group {
-                Text("Genre")
-                    .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.genre, in: file))
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            Group {
-                Text("Year")
-                    .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.yearRecorded, in: file))
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            Group {
-                Text("Comment")
-                    .font(.subheadline).foregroundColor(.secondary).padding(.leading, 4)
-                TextField("", text: binding(for: \.comment, in: file))
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            
-            // Artwork Section
-            Group {
-                if let img = file.artwork {
-                    Image(nsImage: img)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 200, height: 200) // Stabilized dimensions
-                        .cornerRadius(8)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
-                        .contextMenu {
-                            Button("Extract Artwork") {
-                                extractArtwork(from: file)
-                            }
-                        }
-                } else {
-                    // Placeholder for missing artwork
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color(NSColor.windowBackgroundColor))
-                            .frame(width: 200, height: 200)
-                        
-                        Image(systemName: "music.note")
-                            .font(.system(size: 64))
-                            .foregroundColor(.secondary.opacity(0.3))
+
+            ArtworkPreview(image: file.artwork)
+                .contextMenu {
+                    if file.artwork != nil {
+                        Button("Extract Artwork") { extractArtwork(from: file) }
                     }
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
                 }
-            }
 
             // Grouped Action Controls
             HStack(spacing: 12) {
@@ -672,9 +490,7 @@ struct ContentView: View {
                             if let item = player?.currentItem {
                                 Task {
                                     let durationSeconds = try? await item.asset.load(.duration).seconds
-                                    await MainActor.run {
-                                        duration = durationSeconds ?? 0
-                                    }
+                                    duration = durationSeconds ?? 0
                                 }
                             }
                         }
@@ -740,10 +556,14 @@ struct ContentView: View {
             fileItems[idx].artworkChanged = true
             fileItems[idx].artworkVersion += 1
         }
-        .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in
-            if let player = player, !isUserSeeking {
-                currentTime = player.currentTime().seconds
+        // Update the position twice a second, only while playing.
+        .task(id: isPlaying) {
+            while isPlaying, !Task.isCancelled {
+                if let player, !isUserSeeking { currentTime = player.currentTime().seconds }
+                try? await Task.sleep(for: .milliseconds(500))
             }
+            // Final sample, so pausing shows the exact paused position.
+            if let player, !isUserSeeking { currentTime = player.currentTime().seconds }
         }
     }
     
@@ -755,16 +575,14 @@ struct ContentView: View {
         return String(format: "%d:%02d", min, rem)
     }
 
-    private func binding<Value>(
-        for keyPath: WritableKeyPath<FileMetadata, Value>,
-        in element: FileMetadata
-    ) -> Binding<Value> {
-        guard let idx = fileItems.firstIndex(of: element) else {
-            return .constant(element[keyPath: keyPath])
-        }
-        return Binding(
-            get:  { fileItems[idx][keyPath: keyPath] },
-            set:  { fileItems[idx][keyPath: keyPath] = $0 }
+    /// A binding to one field of the row for `url`, looked up on each access so it stays correct
+    /// after the list is re-sorted or reloaded.
+    private func binding(for url: URL, _ keyPath: WritableKeyPath<FileMetadata, String>) -> Binding<String> {
+        Binding(
+            get: { fileItems.first { $0.url == url }?[keyPath: keyPath] ?? "" },
+            set: { value in
+                if let i = fileItems.firstIndex(where: { $0.url == url }) { fileItems[i][keyPath: keyPath] = value }
+            }
         )
     }
 
@@ -920,8 +738,7 @@ struct ContentView: View {
 
     private func clearTags(for target: FileMetadata) {
         guard let idx = fileItems.firstIndex(where: { $0.url == target.url }) else { return }
-        fileItems[idx].tagValues = TagValues(title: "", artist: "", album: "", albumArtist: "",
-                                             track: "", genre: "", yearRecorded: "", comment: "")
+        fileItems[idx].tagValues = TagValues()
         fileItems[idx].artwork = nil; fileItems[idx].artworkURL = nil
         fileItems[idx].artworkData = nil; fileItems[idx].artworkMime = nil
         fileItems[idx].artworkCleared = true
@@ -1023,10 +840,8 @@ struct ContentView: View {
         // so listing it with empty metadata would let one edit erase tags the file already has.
         Task {
             guard let newItem = await Self.extractMetadata(for: url) else { return }
-            await MainActor.run {
-                guard !fileItems.contains(where: { $0.url == url }) else { return }
-                fileItems.append(newItem); fileItems.sort(using: sortOrder)
-            }
+            guard !fileItems.contains(where: { $0.url == url }) else { return }
+            fileItems.append(newItem); fileItems.sort(using: sortOrder)
         }
     }
     
@@ -1039,100 +854,4 @@ struct ContentView: View {
             try? imgData.write(to: url)
         }
     }
-}
-
-struct BatchMetadataEditor: View {
-    let selected: Set<URL>
-    /// Applies the non-empty fields (and artwork, if picked) to the selected files.
-    var applyTags: (Set<URL>, TagValues, NSImage?) -> Void
-
-    @State private var title = ""; @State private var artist = ""; @State private var album = ""
-    @State private var albumArtist = ""; @State private var track = ""; @State private var genre = ""
-    @State private var yearRecorded = ""; @State private var comment = ""
-    @State private var artwork: NSImage? = nil; @State private var showCoverPicker = false
-    @State private var showApplyConfirm = false
-
-    private var hasBatchChanges: Bool {
-        artwork != nil || ![title, artist, album, albumArtist, track, genre, yearRecorded, comment].allSatisfy(\.isEmpty)
-    }
-
-    /// Empties the batch fields once they've been applied, so ⌘S can't write them again.
-    private func resetFields() {
-        title = ""; artist = ""; album = ""; albumArtist = ""
-        track = ""; genre = ""; yearRecorded = ""; comment = ""
-        artwork = nil
-    }
-
-    /// e.g. "Album, Year, Artwork" for the confirmation message.
-    private var changedFieldNames: String {
-        let fields: [(String, String)] = [("Title", title), ("Artist", artist), ("Album", album),
-                                          ("Album Artist", albumArtist), ("Track", track), ("Genre", genre),
-                                          ("Year", yearRecorded), ("Comment", comment)]
-        var names = fields.filter { !$0.1.isEmpty }.map(\.0)
-        if artwork != nil { names.append("Artwork") }
-        return names.joined(separator: ", ")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Editing \(selected.count) files").font(.headline)
-            Group {
-                TextField("Title (blank to skip)", text: $title).textFieldStyle(RoundedBorderTextFieldStyle())
-                TextField("Artist (blank to skip)", text: $artist).textFieldStyle(RoundedBorderTextFieldStyle())
-                TextField("Album (blank to skip)", text: $album).textFieldStyle(RoundedBorderTextFieldStyle())
-                TextField("Album Artist (blank to skip)", text: $albumArtist).textFieldStyle(RoundedBorderTextFieldStyle())
-                TextField("Track (blank to skip)", text: $track).textFieldStyle(RoundedBorderTextFieldStyle())
-                TextField("Genre (blank to skip)", text: $genre).textFieldStyle(RoundedBorderTextFieldStyle())
-                TextField("Year (blank to skip)", text: $yearRecorded).textFieldStyle(RoundedBorderTextFieldStyle())
-                TextField("Comment (blank to skip)", text: $comment).textFieldStyle(RoundedBorderTextFieldStyle())
-            }
-            
-            Group {
-                if let img = artwork {
-                    Image(nsImage: img).resizable().scaledToFit().frame(width: 200, height: 200).cornerRadius(8).padding(.vertical, 8).frame(maxWidth: .infinity)
-                } else {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8).fill(Color(NSColor.windowBackgroundColor)).frame(width: 200, height: 200)
-                        Image(systemName: "music.note").font(.system(size: 64)).foregroundColor(.secondary.opacity(0.3))
-                    }.padding(.vertical, 8).frame(maxWidth: .infinity)
-                }
-            }
-
-            HStack(spacing: 12) {
-                Spacer()
-                Button("Edit Artwork") { showCoverPicker = true }.buttonStyle(.bordered)
-                // Writes many files at once, so ask first. Return/Enter confirms the dialog.
-                Button("Apply to All") { showApplyConfirm = true }
-                    .buttonStyle(.bordered)
-                    .keyboardShortcut("s", modifiers: .command)
-                    .disabled(!hasBatchChanges)
-                    .help("Apply to All (⌘S)")
-                Spacer()
-            }
-        }
-        .padding(.top, 16)
-        .fileImporter(isPresented: $showCoverPicker, allowedContentTypes: [.image], allowsMultipleSelection: false) { result in
-            guard case .success(let urls) = result, let picked = urls.first,
-                  picked.startAccessingSecurityScopedResource() else { return }
-            defer { picked.stopAccessingSecurityScopedResource() }
-            if let ns = NSImage(contentsOf: picked) { artwork = ns }
-        }
-        .alert("Apply tags to \(selected.count) files?", isPresented: $showApplyConfirm) {
-            Button("Apply") { applyBatchTags(); resetFields() }
-                .keyboardShortcut(.defaultAction)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This will overwrite \(changedFieldNames) in every selected file.")
-        }
-    }
-
-    private func applyBatchTags() {
-        applyTags(selected, TagValues(title: title, artist: artist, album: album, albumArtist: albumArtist,
-                                      track: track, genre: genre, yearRecorded: yearRecorded, comment: comment),
-                  artwork)
-    }
-}
-
-struct ContentView_Previews: PreviewProvider {
-    static var previews: some View { ContentView() }
 }

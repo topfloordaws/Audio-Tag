@@ -7,7 +7,7 @@
 
 import Foundation
 
-class MP3Tagger {
+enum MP3Tagger {
     /// Writes ID3v2 tags to an MP3 file.
     ///
     /// - Text fields: `nil` leaves the field unchanged, `""` clears it.

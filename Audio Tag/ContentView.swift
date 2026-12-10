@@ -327,12 +327,20 @@ struct ContentView: View {
                 Color.black.opacity(0.3)
                     .ignoresSafeArea()
                 VStack(spacing: 10) {
-                    ProgressView("Indexing Files…", value: Double(filesLoaded), total: Double(filesTotal))
-                        .progressViewStyle(.linear)
-                        .frame(width: 200)
-                    Text("\(filesLoaded) of \(filesTotal) files")
-                        .foregroundColor(.secondary)
-                        .font(.callout)
+                    if filesTotal > 0 {
+                        // Clamp: a total of 0 (still counting) or a stale count would trigger
+                        // SwiftUI's "out-of-bounds progress value" warning.
+                        ProgressView("Indexing Files…", value: Double(min(filesLoaded, filesTotal)), total: Double(filesTotal))
+                            .progressViewStyle(.linear)
+                            .frame(width: 200)
+                        Text("\(min(filesLoaded, filesTotal)) of \(filesTotal) files")
+                            .foregroundColor(.secondary)
+                            .font(.callout)
+                    } else {
+                        ProgressView("Locating Files…")
+                            .progressViewStyle(.linear)
+                            .frame(width: 200)
+                    }
                 }
                 .padding()
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color(NSColor.windowBackgroundColor)))

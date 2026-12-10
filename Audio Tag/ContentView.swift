@@ -57,7 +57,7 @@ struct ContentView: View {
         guard !searchText.isEmpty else { return fileItems }
         return fileItems.filter { file in
             [file.url.lastPathComponent, file.title, file.artist, file.album, file.albumArtist]
-                .contains { $0.localizedCaseInsensitiveContains(searchText) }
+                .contains { $0.range(of: searchText, options: .caseInsensitive) != nil }
         }
     }
 
@@ -222,6 +222,12 @@ struct ContentView: View {
                 guard currentFolder != nil else { return }
                 isSearching = true
                 searchFocused = true
+            }
+            // Escape closes the search even when focus has moved to another field.
+            .onExitCommand {
+                guard isSearching else { return }
+                isSearching = false
+                searchText = ""
             }
             if isLoading {
                 Color.black.opacity(0.3)
@@ -556,6 +562,8 @@ struct ContentView: View {
                 if let player, !isUserSeeking { currentTime = player.currentTime().seconds }
                 try? await Task.sleep(for: .milliseconds(500))
             }
+            // Final sample, so pausing shows the exact paused position.
+            if let player, !isUserSeeking { currentTime = player.currentTime().seconds }
         }
     }
     

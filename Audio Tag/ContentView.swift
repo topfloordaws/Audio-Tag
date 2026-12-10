@@ -28,6 +28,9 @@ struct FileMetadata: Identifiable, Hashable {
     var artworkCleared: Bool   = false
     /// Set when new artwork is picked or pasted and not yet written to the file.
     var artworkChanged: Bool   = false
+    /// Bumped on every artwork edit (pick, paste, clear, batch), so a slow artwork read started
+    /// before the edit can tell its result is stale.
+    var artworkVersion: Int    = 0
     /// Text tags as last read from or written to the file; nil if unknown.
     var savedValues:  TagValues? = nil
 
@@ -131,8 +134,10 @@ struct ContentView: View {
     @State private var showingClearTagsAlert: Bool = false
     @State private var fileToClear: FileMetadata? = nil
 
-    private let tagger    = AudioConverter()
-    private let converter = AudioConverter()
+    /// Conversion outputs being written right now (lowercased paths: APFS is case-insensitive by default).
+    @State private var pendingOutputs: Set<String> = []
+    /// Bumped by every Copy Tags, so an earlier copy that finishes late doesn't replace a newer one.
+    @State private var copyGeneration = 0
     
     var filteredItems: [FileMetadata] {
         if searchText.isEmpty { return fileItems }
@@ -180,11 +185,7 @@ struct ContentView: View {
                                    let file = fileItems.first(where: { $0.id == sel }) {
                                     metadataEditor(for: file)
                                 } else if selectedIDs.count > 1 {
-                                    BatchMetadataEditor(
-                                        selected: selectedIDs,
-                                        fileItems: $fileItems,
-                                        applyTags: applyBatch
-                                    )
+                                    BatchMetadataEditor(selected: selectedIDs, applyTags: applyBatch)
                                     // Fresh, empty batch fields for each new multi-selection.
                                     .id(selectedIDs)
                                 } else {
@@ -533,11 +534,12 @@ struct ContentView: View {
 
     private func loadArtworkIfNeeded(for url: URL) async {
         guard let idx = fileItems.firstIndex(where: { $0.url == url }),
-              fileItems[idx].artwork == nil else { return }
+              fileItems[idx].artwork == nil, !fileItems[idx].artworkCleared else { return }
+        let version = fileItems[idx].artworkVersion
         guard let data = await Self.embeddedArtwork(url), let image = NSImage(data: data) else { return }
         // Re-check after the await: don't overwrite artwork picked, pasted or cleared in the meantime.
         guard let i = fileItems.firstIndex(where: { $0.url == url }),
-              fileItems[i].artwork == nil, !fileItems[i].artworkChanged, !fileItems[i].artworkCleared
+              fileItems[i].artwork == nil, fileItems[i].artworkVersion == version
         else { return }
         fileItems[i].artwork = image
     }
@@ -736,6 +738,7 @@ struct ContentView: View {
             fileItems[idx].artworkMime    = imageMime(data)
             fileItems[idx].artworkURL     = writeTempArtwork(data)
             fileItems[idx].artworkChanged = true
+            fileItems[idx].artworkVersion += 1
         }
         .onReceive(Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()) { _ in
             if let player = player, !isUserSeeking {
@@ -778,7 +781,7 @@ struct ContentView: View {
         switch item.url.pathExtension.lowercased() {
         case "mp3":
             // Don't save (or show as saved) a track/year that can't be written as a number.
-            guard let track = tagNumber(item.track), let year = tagNumber(item.yearRecorded) else {
+            guard let track = tagNumber(item.track), let year = tagNumber(item.yearRecorded, max: 9999) else {
                 throw TagWriteError("Track and Year must be numbers (Track can also be like 3/12). Nothing was saved.")
             }
             // MP3 fields hold the file's full tag state, so write them as shown: an empty field clears that tag.
@@ -793,35 +796,28 @@ struct ContentView: View {
             if !ok { throw TagWriteError("MP3 tag update failed.") }
 
         case "m4a":
-            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-                tagger.tagM4A(
-                    file:        item.url,
-                    title:       item.title.isEmpty        ? nil : item.title,
-                    artist:      item.artist.isEmpty       ? nil : item.artist,
-                    album:       item.album.isEmpty        ? nil : item.album,
-                    year:        item.yearRecorded.isEmpty ? nil : item.yearRecorded,
-                    albumArtist: item.albumArtist.isEmpty  ? nil : item.albumArtist,
-                    trackNumber: item.track.isEmpty        ? nil : item.track,
-                    genre:       item.genre.isEmpty        ? nil : item.genre,
-                    coverArt:    item.artworkURL,
-                    completion:  c.resume(with:)
-                )
-            }
+            try await AudioConverter.tagM4A(
+                file:        item.url,
+                title:       item.title.isEmpty        ? nil : item.title,
+                artist:      item.artist.isEmpty       ? nil : item.artist,
+                album:       item.album.isEmpty        ? nil : item.album,
+                year:        item.yearRecorded.isEmpty ? nil : item.yearRecorded,
+                albumArtist: item.albumArtist.isEmpty  ? nil : item.albumArtist,
+                trackNumber: item.track.isEmpty        ? nil : item.track,
+                genre:       item.genre.isEmpty        ? nil : item.genre,
+                coverArt:    item.artworkURL
+            )
 
         case "wav":
-            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-                tagger.tagWAV(
-                    file:        item.url,
-                    title:       item.title.isEmpty        ? nil : item.title,
-                    artist:      item.artist.isEmpty       ? nil : item.artist,
-                    album:       item.album.isEmpty        ? nil : item.album,
-                    year:        item.yearRecorded.isEmpty ? nil : item.yearRecorded,
-                    albumArtist: item.albumArtist.isEmpty  ? nil : item.albumArtist,
-                    trackNumber: item.track.isEmpty        ? nil : item.track,
-                    genre:       item.genre.isEmpty        ? nil : item.genre,
-                    completion:  c.resume(with:)
-                )
-            }
+            try await AudioConverter.tagWAV(
+                file:        item.url,
+                title:       item.title.isEmpty        ? nil : item.title,
+                artist:      item.artist.isEmpty       ? nil : item.artist,
+                album:       item.album.isEmpty        ? nil : item.album,
+                year:        item.yearRecorded.isEmpty ? nil : item.yearRecorded,
+                trackNumber: item.track.isEmpty        ? nil : item.track,
+                genre:       item.genre.isEmpty        ? nil : item.genre
+            )
 
         default:
             throw TagWriteError("Unsupported file type: \(item.url.pathExtension.uppercased())")
@@ -847,27 +843,62 @@ struct ContentView: View {
         }
     }
 
-    /// Writes the batch editor's items one at a time and reports once all are done.
-    private func applyBatch(_ items: [FileMetadata]) {
+    /// Applies the batch editor's values to `urls`: shows them in the editor right away, then writes the
+    /// files one at a time and reports once all are done.
+    private func applyBatch(_ urls: Set<URL>, _ batch: TagValues, _ image: NSImage?) {
+        let cover = image?.toJPEGData()
+        let coverURL = cover.flatMap(writeTempArtwork)  // one temp file for the whole batch
+
+        func overlay(_ item: inout FileMetadata) {
+            var v = item.tagValues
+            if !batch.title.isEmpty        { v.title = batch.title }
+            if !batch.artist.isEmpty       { v.artist = batch.artist }
+            if !batch.album.isEmpty        { v.album = batch.album }
+            if !batch.albumArtist.isEmpty  { v.albumArtist = batch.albumArtist }
+            if !batch.track.isEmpty        { v.track = batch.track }
+            if !batch.genre.isEmpty        { v.genre = batch.genre }
+            if !batch.yearRecorded.isEmpty { v.yearRecorded = batch.yearRecorded }
+            if !batch.comment.isEmpty      { v.comment = batch.comment }
+            item.tagValues = v
+            if let cover, let image {
+                item.artwork = image; item.artworkData = cover; item.artworkMime = "image/jpeg"
+                item.artworkURL = coverURL; item.artworkChanged = true; item.artworkCleared = false
+            }
+        }
+
+        // Other unsaved edits to these files stay pending in the editor.
+        for i in fileItems.indices where urls.contains(fileItems[i].url) {
+            overlay(&fileItems[i])
+            if cover != nil { fileItems[i].artworkVersion += 1 }
+        }
+
         stopPlayback()
-        status = "Tagging \(items.count) files…"
+        status = "Tagging \(urls.count) files…"
         Task {
             var failures: [String] = []
-            for item in items {
-                guard !savingURLs.contains(item.url) else {
-                    failures.append("\(item.url.lastPathComponent): a save was already in progress")
+            for url in urls.sorted(by: { $0.path < $1.path }) {
+                guard let i = fileItems.firstIndex(where: { $0.url == url }) else { continue }
+                guard !savingURLs.contains(url) else {
+                    failures.append("\(url.lastPathComponent): a save was already in progress")
                     continue
                 }
-                savingURLs.insert(item.url)
+                // Write only the batch fields on top of what's in the file *now* (built at write time, so a
+                // save made while the batch was running isn't undone).
+                var item = fileItems[i]
+                if let saved = item.savedValues { item.tagValues = saved }
+                item.artworkData = nil; item.artworkURL = nil; item.artworkMime = nil; item.artworkCleared = false
+                overlay(&item)
+
+                savingURLs.insert(url)
                 do {
                     try await writeTags(item)
                     markSaved(item)
                 } catch {
-                    failures.append("\(item.url.lastPathComponent): \(error.localizedDescription)")
+                    failures.append("\(url.lastPathComponent): \(error.localizedDescription)")
                 }
-                savingURLs.remove(item.url)
+                savingURLs.remove(url)
             }
-            status = "Updated \(items.count - failures.count) of \(items.count) files"
+            status = "Updated \(urls.count - failures.count) of \(urls.count) files"
             if !failures.isEmpty {
                 alertMessage = failures.joined(separator: "\n")
                 showingErrorAlert = true
@@ -894,16 +925,17 @@ struct ContentView: View {
         fileItems[idx].artwork = nil; fileItems[idx].artworkURL = nil
         fileItems[idx].artworkData = nil; fileItems[idx].artworkMime = nil
         fileItems[idx].artworkCleared = true
+        fileItems[idx].artworkVersion += 1
         applyTags(to: fileItems[idx])
     }
 
     /// Parses a track/year field for MP3 writing: blank → 0 (clear), "3" or "3/12" → 3,
-    /// anything else (e.g. "/12", "3/x", "abc", negatives, too large) → nil (rejected).
-    private func tagNumber(_ text: String) -> Int? {
+    /// anything else (e.g. "/12", "3/x", "abc", negatives, above `max`) → nil (rejected).
+    private func tagNumber(_ text: String, max: Int32 = .max) -> Int? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return 0 }
         let parts = trimmed.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count <= 2, let n = Int32(parts[0]), n >= 0 else { return nil }
+        guard parts.count <= 2, let n = Int32(parts[0]), n >= 0, n <= max else { return nil }
         if parts.count == 2, Int(parts[1]) == nil { return nil }
         return Int(n)
     }
@@ -911,6 +943,8 @@ struct ContentView: View {
     /// Copies the row's tags and artwork. Loads the artwork from the file if it isn't loaded yet
     /// (it is only loaded when a row is selected).
     private func copyTags(_ item: FileMetadata) {
+        copyGeneration += 1
+        let generation = copyGeneration
         Task {
             var meta = item
             // Pending picked/pasted artwork is in artworkData; otherwise take the file's own (original bytes).
@@ -918,7 +952,7 @@ struct ContentView: View {
                 meta.artworkData = await Self.embeddedArtwork(item.url)
             }
             meta.artworkMime = meta.artworkData.map(imageMime)
-            copiedTags = meta
+            if generation == copyGeneration { copiedTags = meta }
         }
     }
 
@@ -931,6 +965,7 @@ struct ContentView: View {
             fileItems[idx].artworkMime = imageMime(data)
             fileItems[idx].artworkURL = writeTempArtwork(data)
             fileItems[idx].artworkChanged = true
+            fileItems[idx].artworkVersion += 1
         }
         selectedIDs = [target.url]
     }
@@ -943,43 +978,41 @@ struct ContentView: View {
             status = "Already \(ext.uppercased())"
             return
         }
-        var taken: Set<URL> = []
         for url in toConvert {
-            let out = uniqueOutputURL(for: url, ext: ext, taken: &taken)
-            convert(url, to: out)
+            convert(url, to: reserveOutputURL(for: url, ext: ext))
         }
     }
 
     /// `name.ext` in the output folder (or next to the source), or `name 2.ext`, `name 3.ext`… if that
-    /// file exists or another conversion in this batch is already writing to it. Never overwrites.
-    private func uniqueOutputURL(for source: URL, ext: String, taken: inout Set<URL>) -> URL {
+    /// file exists or another conversion is already writing to it. Never overwrites.
+    private func reserveOutputURL(for source: URL, ext: String) -> URL {
         let folder = outputFolder ?? source.deletingLastPathComponent()
         let stem = source.deletingPathExtension().lastPathComponent
         var candidate = folder.appendingPathComponent(stem).appendingPathExtension(ext)
         var n = 2
-        while taken.contains(candidate) || FileManager.default.fileExists(atPath: candidate.path) {
+        while pendingOutputs.contains(candidate.path.lowercased()) || FileManager.default.fileExists(atPath: candidate.path) {
             candidate = folder.appendingPathComponent("\(stem) \(n)").appendingPathExtension(ext)
             n += 1
         }
-        taken.insert(candidate)
+        pendingOutputs.insert(candidate.path.lowercased())
         return candidate
     }
 
     private func convert(_ url: URL, to out: URL) {
         status = "⏳ Converting"
-        let done: (Result<Void, Error>) -> Void = { res in
-            DispatchQueue.main.async {
-                switch res {
-                case .success: status = "Saved \(out.lastPathComponent)"; addConvertedFile(url: out)
-                case .failure(let err):
-                    alertMessage = err.localizedDescription; showingErrorAlert = true; status = "Conversion failed"
+        Task {
+            defer { pendingOutputs.remove(out.path.lowercased()) }
+            do {
+                if out.pathExtension == "mp3" {
+                    try await AudioConverter.toMP3(input: url, output: out)
+                } else {
+                    try await AudioConverter.toM4A(input: url, output: out)
                 }
+                status = "Saved \(out.lastPathComponent)"
+                addConvertedFile(url: out)
+            } catch {
+                alertMessage = error.localizedDescription; showingErrorAlert = true; status = "Conversion failed"
             }
-        }
-        if out.pathExtension == "mp3" {
-            converter.robustM4AToMP3(input: url, output: out, completion: done)
-        } else {
-            converter.toM4A(input: url, output: out, completion: done)
         }
     }
     
@@ -1010,9 +1043,8 @@ struct ContentView: View {
 
 struct BatchMetadataEditor: View {
     let selected: Set<URL>
-    @Binding var fileItems: [FileMetadata]
-    /// Writes the given items (the parent owns saving and reports progress/errors).
-    var applyTags: ([FileMetadata]) -> Void
+    /// Applies the non-empty fields (and artwork, if picked) to the selected files.
+    var applyTags: (Set<URL>, TagValues, NSImage?) -> Void
 
     @State private var title = ""; @State private var artist = ""; @State private var album = ""
     @State private var albumArtist = ""; @State private var track = ""; @State private var genre = ""
@@ -1095,42 +1127,9 @@ struct BatchMetadataEditor: View {
     }
 
     private func applyBatchTags() {
-        let batch = TagValues(title: title, artist: artist, album: album, albumArtist: albumArtist,
-                              track: track, genre: genre, yearRecorded: yearRecorded, comment: comment)
-        // One JPEG (and one temp file) for the whole batch.
-        let coverData = artwork?.toJPEGData()
-        let coverURL = coverData.flatMap(writeTempArtwork)
-
-        func overlay(_ item: inout FileMetadata) {
-            var v = item.tagValues
-            if !batch.title.isEmpty        { v.title = batch.title }
-            if !batch.artist.isEmpty       { v.artist = batch.artist }
-            if !batch.album.isEmpty        { v.album = batch.album }
-            if !batch.albumArtist.isEmpty  { v.albumArtist = batch.albumArtist }
-            if !batch.track.isEmpty        { v.track = batch.track }
-            if !batch.genre.isEmpty        { v.genre = batch.genre }
-            if !batch.yearRecorded.isEmpty { v.yearRecorded = batch.yearRecorded }
-            if !batch.comment.isEmpty      { v.comment = batch.comment }
-            item.tagValues = v
-            if let coverData, let artwork {
-                item.artwork = artwork; item.artworkData = coverData; item.artworkMime = "image/jpeg"
-                item.artworkURL = coverURL; item.artworkChanged = true; item.artworkCleared = false
-            }
-        }
-
-        var toWrite: [FileMetadata] = []
-        for url in selected {
-            guard let idx = fileItems.firstIndex(where: { $0.url == url }) else { continue }
-            // Write only the batch fields on top of what's in the file, not other unsaved edits to that file
-            // (those stay in the editor as unsaved changes).
-            var onDisk = fileItems[idx]
-            if let saved = onDisk.savedValues { onDisk.tagValues = saved }
-            onDisk.artworkData = nil; onDisk.artworkURL = nil; onDisk.artworkMime = nil; onDisk.artworkCleared = false
-            overlay(&onDisk)
-            overlay(&fileItems[idx])
-            toWrite.append(onDisk)
-        }
-        applyTags(toWrite)
+        applyTags(selected, TagValues(title: title, artist: artist, album: album, albumArtist: albumArtist,
+                                      track: track, genre: genre, yearRecorded: yearRecorded, comment: comment),
+                  artwork)
     }
 }
 

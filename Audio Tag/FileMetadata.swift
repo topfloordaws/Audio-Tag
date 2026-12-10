@@ -18,7 +18,6 @@ struct FileMetadata: Identifiable, Hashable {
     var yearRecorded: String = ""
     var comment:      String = ""
     var artwork:      NSImage? = nil
-    var artworkURL:   URL?     = nil
     var artworkData:  Data?    = nil
     var artworkMime:  String?  = nil
     /// Set by Clear Tags so the next apply removes embedded artwork (a nil `artwork` alone may just mean "not loaded yet").
@@ -77,12 +76,11 @@ func imageMime(_ data: Data) -> String {
     data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? "image/png" : "image/jpeg"
 }
 
-/// Writes artwork bytes to a uniquely named temp file (FFmpeg needs a file path to embed cover art).
-func writeTempArtwork(_ data: Data) -> URL? {
-    let url = FileManager.default.temporaryDirectory
-        .appendingPathComponent(UUID().uuidString)
-        .appendingPathExtension(imageMime(data) == "image/png" ? "png" : "jpg")
-    return (try? data.write(to: url)) == nil ? nil : url
+/// Cover art bytes ready to embed: PNG and JPEG as-is, anything else (HEIC, GIF, BMP, TIFF…) as JPEG.
+func embeddableCover(_ data: Data) -> Data? {
+    let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+    let isJPEG = data.starts(with: [0xFF, 0xD8, 0xFF])
+    return isPNG || isJPEG ? data : NSImage(data: data)?.toJPEGData()
 }
 
 struct TagWriteError: LocalizedError {

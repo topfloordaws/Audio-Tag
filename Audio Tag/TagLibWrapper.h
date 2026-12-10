@@ -39,8 +39,35 @@ BOOL TLTagMP3(
     BOOL        clearArtwork
 );
 
-// Single O(1) pass to read all metadata
+// Reads an MP3's ID3v2 tag.
 AudioTags * _Nonnull TLReadAllTags(const char * _Nonnull path);
+
+// Reads tags from an M4A or WAV file (any format TagLib supports).
+AudioTags * _Nonnull TLReadTags(const char * _Nonnull path);
+
+// Writes tags to an M4A or WAV file, in place. Text fields (including track and year, e.g. "3/12",
+// "2024"): NULL leaves unchanged, "" clears. Artwork: same rules as TLTagMP3.
+BOOL TLWriteTags(
+    const char * _Nonnull path,
+    const char * _Nullable title,
+    const char * _Nullable artist,
+    const char * _Nullable album,
+    const char * _Nullable albumArtist,
+    const char * _Nullable track,
+    const char * _Nullable genre,
+    const char * _Nullable year,
+    const char * _Nullable comment,
+    const void * _Nullable coverData,
+    int         coverDataLength,
+    const char * _Nullable coverMime,
+    BOOL        clearArtwork
+);
+
+// The file's front cover (or first picture), or nil. Works for MP3, M4A and WAV.
+NSData * _Nullable TLReadArtwork(const char * _Nonnull path);
+
+// The audio length in milliseconds, or -1 if the file can't be parsed. Used to check a rewritten file.
+int TLAudioLengthMs(const char * _Nonnull path);
 
 #ifdef __cplusplus
 }

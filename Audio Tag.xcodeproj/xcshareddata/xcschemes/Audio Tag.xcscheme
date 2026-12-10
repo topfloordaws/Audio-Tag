@@ -41,17 +41,6 @@
                ReferencedContainer = "container:Audio Tag.xcodeproj">
             </BuildableReference>
          </TestableReference>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "A8032EDD2E0BB5F30022309A"
-               BuildableName = "Audio TagUITests.xctest"
-               BlueprintName = "Audio TagUITests"
-               ReferencedContainer = "container:Audio Tag.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

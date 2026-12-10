@@ -2,8 +2,7 @@
 //  TagLibWrapper.mm
 //  Audio Tag
 //
-//  Enforces ID3v2-only for MP3, supports clearing fields,
-//  and uses TagLib APIs that compile on typical mac builds.
+//  MP3 tag reading/writing via TagLib. Writes ID3v2.3 only and supports clearing fields.
 //
 //  Semantics when calling TLTagMP3():
 //   - title/artist/album/albumArtist/genre/comment:
@@ -35,12 +34,6 @@ using namespace TagLib;
 @end
 
 // --- helpers ---
-
-static char * copyCString(const String &s) {
-    // TagLib::String::to8Bit(true) -> std::string in recent TagLib
-    std::string u = s.to8Bit(true);
-    return strdup(u.c_str());
-}
 
 static void removeFrames(ID3v2::Tag *tag, const char *fid) {
     if (!tag || !fid) return;
@@ -246,5 +239,3 @@ AudioTags *TLReadAllTags(const char *path) {
 
     return tags;
 }
-
-// need to force id3v2.3f

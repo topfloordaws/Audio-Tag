@@ -18,13 +18,6 @@
 			remoteGlobalIDString = A8032EC22E0BB5F20022309A;
 			remoteInfo = "Audio Tag";
 		};
-		A8032EDF2E0BB5F30022309A /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A8032EBB2E0BB5F20022309A /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = A8032EC22E0BB5F20022309A;
-			remoteInfo = "Audio Tag";
-		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -43,7 +36,6 @@
 /* Begin PBXFileReference section */
 		A8032EC32E0BB5F20022309A /* Audio Tag.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Audio Tag.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A8032ED42E0BB5F30022309A /* Audio TagTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Audio TagTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
-		A8032EDE2E0BB5F30022309A /* Audio TagUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Audio TagUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -89,11 +81,6 @@
 			path = "Audio TagTests";
 			sourceTree = "<group>";
 		};
-		A8032EE12E0BB5F30022309A /* Audio TagUITests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Audio TagUITests";
-			sourceTree = "<group>";
-		};
 		A8032F222E0BCFCF0022309A /* Audio Tag */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -121,13 +108,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A8032EDB2E0BB5F30022309A /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -136,7 +116,6 @@
 			children = (
 				A8032F222E0BCFCF0022309A /* Audio Tag */,
 				A8032ED72E0BB5F30022309A /* Audio TagTests */,
-				A8032EE12E0BB5F30022309A /* Audio TagUITests */,
 				A8B6F3452E0DFB7D00FBC864 /* Frameworks */,
 				A8032EC42E0BB5F20022309A /* Products */,
 			);
@@ -147,7 +126,6 @@
 			children = (
 				A8032EC32E0BB5F20022309A /* Audio Tag.app */,
 				A8032ED42E0BB5F30022309A /* Audio TagTests.xctest */,
-				A8032EDE2E0BB5F30022309A /* Audio TagUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -210,29 +188,6 @@
 			productReference = A8032ED42E0BB5F30022309A /* Audio TagTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		A8032EDD2E0BB5F30022309A /* Audio TagUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = A8032EEE2E0BB5F30022309A /* Build configuration list for PBXNativeTarget "Audio TagUITests" */;
-			buildPhases = (
-				A8032EDA2E0BB5F30022309A /* Sources */,
-				A8032EDB2E0BB5F30022309A /* Frameworks */,
-				A8032EDC2E0BB5F30022309A /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				A8032EE02E0BB5F30022309A /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				A8032EE12E0BB5F30022309A /* Audio TagUITests */,
-			);
-			name = "Audio TagUITests";
-			packageProductDependencies = (
-			);
-			productName = "Audio TagUITests";
-			productReference = A8032EDE2E0BB5F30022309A /* Audio TagUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -248,10 +203,6 @@
 						LastSwiftMigration = 1640;
 					};
 					A8032ED32E0BB5F30022309A = {
-						CreatedOnToolsVersion = 16.2;
-						TestTargetID = A8032EC22E0BB5F20022309A;
-					};
-					A8032EDD2E0BB5F30022309A = {
 						CreatedOnToolsVersion = 16.2;
 						TestTargetID = A8032EC22E0BB5F20022309A;
 					};
@@ -276,7 +227,6 @@
 			targets = (
 				A8032EC22E0BB5F20022309A /* Audio Tag */,
 				A8032ED32E0BB5F30022309A /* Audio TagTests */,
-				A8032EDD2E0BB5F30022309A /* Audio TagUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -290,13 +240,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A8032ED22E0BB5F30022309A /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		A8032EDC2E0BB5F30022309A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -341,13 +284,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A8032EDA2E0BB5F30022309A /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -355,11 +291,6 @@
 			isa = PBXTargetDependency;
 			target = A8032EC22E0BB5F20022309A /* Audio Tag */;
 			targetProxy = A8032ED52E0BB5F30022309A /* PBXContainerItemProxy */;
-		};
-		A8032EE02E0BB5F30022309A /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = A8032EC22E0BB5F20022309A /* Audio Tag */;
-			targetProxy = A8032EDF2E0BB5F30022309A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -508,38 +439,6 @@
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
@@ -550,100 +449,9 @@
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
 				);
 				GCC_C_LANGUAGE_STANDARD = "compiler-default";
 				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/.build/checkouts/swift-taglib/Sources/taglib/include";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -655,7 +463,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "Audio Tag/Audio Tag-Bridging-Header.h";
-				SWIFT_OBJC_INTEROP_MODE = objcxx;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};
@@ -684,38 +491,6 @@
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
@@ -726,100 +501,9 @@
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
 					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
-					"$(PROJECT_DIR)/Audio\\ Tag",
 				);
 				GCC_C_LANGUAGE_STANDARD = "compiler-default";
 				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/.build/checkouts/swift-taglib/Sources/taglib/include";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -832,7 +516,6 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "Audio Tag/Audio Tag-Bridging-Header.h";
-				SWIFT_OBJC_INTEROP_MODE = objcxx;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -840,6 +523,11 @@
 		A8032EEC2E0BB5F30022309A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Audio\\ Tag",
+					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
+				);
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -858,6 +546,11 @@
 		A8032EED2E0BB5F30022309A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Audio\\ Tag",
+					"$(PROJECT_DIR)/Audio\\ Tag/bundle-apple-framework-macos",
+				);
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -870,38 +563,6 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Audio Tag.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Audio Tag";
-			};
-			name = Release;
-		};
-		A8032EEF2E0BB5F30022309A /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEAD_CODE_STRIPPING = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.daws.Audio-TagUITests";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = "Audio Tag";
-			};
-			name = Debug;
-		};
-		A8032EF02E0BB5F30022309A /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEAD_CODE_STRIPPING = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.daws.Audio-TagUITests";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = "Audio Tag";
 			};
 			name = Release;
 		};
@@ -931,15 +592,6 @@
 			buildConfigurations = (
 				A8032EEC2E0BB5F30022309A /* Debug */,
 				A8032EED2E0BB5F30022309A /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		A8032EEE2E0BB5F30022309A /* Build configuration list for PBXNativeTarget "Audio TagUITests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				A8032EEF2E0BB5F30022309A /* Debug */,
-				A8032EF02E0BB5F30022309A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

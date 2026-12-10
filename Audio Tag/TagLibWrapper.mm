@@ -2,7 +2,8 @@
 //  TagLibWrapper.mm
 //  Audio Tag
 //
-//  MP3 tag reading/writing via TagLib. Writes ID3v2.3 only and supports clearing fields.
+//  Tag reading/writing via TagLib. MP3: ID3v2.3 only (TLTagMP3 / TLReadAllTags).
+//  M4A and WAV: TagLib's format-independent property interface (TLWriteTags / TLReadTags).
 //
 //  Semantics when calling TLTagMP3():
 //   - title/artist/album/albumArtist/genre/comment:
@@ -27,6 +28,10 @@
 #import <attachedpictureframe.h>
 #import <textidentificationframe.h>
 #import <commentsframe.h>
+
+#import <fileref.h>
+#import <tpropertymap.h>
+#import <tvariant.h>
 
 using namespace TagLib;
 
@@ -157,3 +162,96 @@ AudioTags *TLReadAllTags(const char *path) {
     }
     return tags;
 }
+
+// ---------- M4A / WAV (format-independent properties) ----------
+
+static const char *const kPicture = "PICTURE";
+
+static NSString *firstValue(const PropertyMap &props, const char *key) {
+    PropertyMap::ConstIterator it = props.find(key);
+    return (it == props.end() || it->second.isEmpty()) ? @"" : toNSString(it->second.front());
+}
+
+AudioTags *TLReadTags(const char *path) {
+    AudioTags *tags = [[AudioTags alloc] init];
+    tags.title = tags.artist = tags.album = tags.albumArtist = tags.genre = tags.comment = @"";
+
+    FileRef file(path);
+    if (file.isNull()) return tags;
+    PropertyMap props = file.properties();
+
+    tags.title = firstValue(props, "TITLE");
+    tags.artist = firstValue(props, "ARTIST");
+    tags.album = firstValue(props, "ALBUM");
+    tags.albumArtist = firstValue(props, "ALBUMARTIST");
+    tags.genre = firstValue(props, "GENRE");
+    tags.comment = firstValue(props, "COMMENT");
+    // "3/12" -> 3, "2024-05-01" -> 2024 (leading digits).
+    tags.track = [firstValue(props, "TRACKNUMBER") integerValue];
+    tags.year = [firstValue(props, "DATE") integerValue];
+    return tags;
+}
+
+BOOL TLWriteTags(
+    const char *path,
+    const char *title,
+    const char *artist,
+    const char *album,
+    const char *albumArtist,
+    const char *track,
+    const char *genre,
+    const char *year,
+    const char *comment,
+    const void *coverData,
+    int         coverDataSize,
+    const char *coverMimeType,
+    BOOL        clearArtwork
+) {
+    FileRef file(path);
+    if (file.isNull()) return NO;
+
+    PropertyMap props = file.properties();
+    auto apply = [&props](const char *key, const char *value) {
+        if (!value) return;
+        if (value[0] == '\0') props.erase(key);
+        else props.replace(key, StringList(String(value, String::UTF8)));
+    };
+    apply("TITLE", title);
+    apply("ARTIST", artist);
+    apply("ALBUM", album);
+    apply("ALBUMARTIST", albumArtist);
+    apply("TRACKNUMBER", track);
+    apply("GENRE", genre);
+    apply("DATE", year);
+    apply("COMMENT", comment);
+    file.setProperties(props);
+
+    if (coverData && coverDataSize > 0 && coverMimeType) {
+        VariantMap picture;
+        picture["data"] = ByteVector(static_cast<const char *>(coverData), coverDataSize);
+        picture["mimeType"] = String(coverMimeType, String::UTF8);
+        picture["pictureType"] = String("Front Cover");
+        picture["description"] = String();
+        file.setComplexProperties(kPicture, List<VariantMap>({picture}));
+    } else if (clearArtwork) {
+        file.setComplexProperties(kPicture, List<VariantMap>());
+    }
+
+    return file.save() ? YES : NO;
+}
+
+NSData *TLReadArtwork(const char *path) {
+    FileRef file(path);
+    if (file.isNull()) return nil;
+    List<VariantMap> pictures = file.complexProperties(kPicture);
+    if (pictures.isEmpty()) return nil;
+
+    // Prefer the front cover; otherwise the first picture.
+    VariantMap chosen = pictures.front();
+    for (const VariantMap &p : pictures) {
+        if (p.value("pictureType").toString() == "Front Cover") { chosen = p; break; }
+    }
+    ByteVector data = chosen.value("data").toByteVector();
+    return data.isEmpty() ? nil : [NSData dataWithBytes:data.data() length:data.size()];
+}
+

@@ -382,38 +382,22 @@ struct ContentView: View {
         item.dateCreated = resourceValues?.creationDate
         item.dateModified = resourceValues?.contentModificationDate
 
-        let ext = url.pathExtension.lowercased()
-
-        if ext == "mp3" {
-            let tags = MP3Tagger.readAllTags(path: url.path)
-            item.title        = tags.title
-            item.artist       = tags.artist
-            item.album        = tags.album
-            item.albumArtist  = tags.albumArtist
-            item.track        = tags.track > 0 ? "\(tags.track)" : ""
-            item.genre        = tags.genre
-            item.yearRecorded = tags.year > 0 ? "\(tags.year)" : ""
-            item.comment      = tags.comment
-            item.savedValues  = item.tagValues
-        } else {
-            let asset = AVURLAsset(url: url)
-            if let common = try? await asset.load(.commonMetadata) {
-                item.title = (try? await common.first(where: { $0.commonKey == AVMetadataKey.commonKeyTitle })?.load(.stringValue)) ?? ""
-                item.artist = (try? await common.first(where: { $0.commonKey == AVMetadataKey.commonKeyArtist })?.load(.stringValue)) ?? ""
-                item.album = (try? await common.first(where: { $0.commonKey == AVMetadataKey.commonKeyAlbumName })?.load(.stringValue)) ?? ""
-            }
-            item.savedValues = item.tagValues
-        }
-
+        let tags = Tagger.read(url)
+        item.title        = tags.title
+        item.artist       = tags.artist
+        item.album        = tags.album
+        item.albumArtist  = tags.albumArtist
+        item.track        = tags.track > 0 ? "\(tags.track)" : ""
+        item.genre        = tags.genre
+        item.yearRecorded = tags.year > 0 ? "\(tags.year)" : ""
+        item.comment      = tags.comment
+        item.savedValues  = item.tagValues
         return item
     }
 
-    /// The artwork embedded in the file, if any.
+    /// The artwork embedded in the file, if any (read off the main thread).
     nonisolated private static func embeddedArtwork(_ url: URL) async -> Data? {
-        guard let common = try? await AVURLAsset(url: url).load(.commonMetadata),
-              let item = common.first(where: { $0.commonKey == .commonKeyArtwork })
-        else { return nil }
-        return try? await item.load(.dataValue)
+        await Task.detached { Tagger.artwork(url) }.value
     }
 
     private func loadArtworkIfNeeded(for url: URL) async {
@@ -552,7 +536,6 @@ struct ContentView: View {
             fileItems[idx].artwork        = img
             fileItems[idx].artworkData    = data
             fileItems[idx].artworkMime    = imageMime(data)
-            fileItems[idx].artworkURL     = writeTempArtwork(data)
             fileItems[idx].artworkChanged = true
             fileItems[idx].artworkVersion += 1
         }
@@ -594,17 +577,17 @@ struct ContentView: View {
         duration = 0
     }
 
-    /// Writes `item`'s tags to its file. Runs off the main thread for MP3, via FFmpeg for M4A/WAV.
+    /// Writes `item`'s tags to its file, off the main thread. All fields are written as shown:
+    /// an empty field clears that tag.
     private func writeTags(_ item: FileMetadata) async throws {
+        // Don't save (or show as saved) a track/year that can't be stored as a number.
+        guard let track = tagNumber(item.track), let year = tagNumber(item.yearRecorded, max: 9999) else {
+            throw TagWriteError("Track and Year must be numbers (Track can also be like 3/12). Nothing was saved.")
+        }
         switch item.url.pathExtension.lowercased() {
         case "mp3":
-            // Don't save (or show as saved) a track/year that can't be written as a number.
-            guard let track = tagNumber(item.track), let year = tagNumber(item.yearRecorded, max: 9999) else {
-                throw TagWriteError("Track and Year must be numbers (Track can also be like 3/12). Nothing was saved.")
-            }
-            // MP3 fields hold the file's full tag state, so write them as shown: an empty field clears that tag.
             let ok = await Task.detached {
-                MP3Tagger.updateTags(
+                Tagger.writeMP3(
                     path: item.url.path, title: item.title, artist: item.artist, album: item.album,
                     albumArtist: item.albumArtist, track: track, year: year, genre: item.genre,
                     comment: item.comment, coverData: item.artworkData, coverMime: item.artworkMime,
@@ -613,29 +596,14 @@ struct ContentView: View {
             }.value
             if !ok { throw TagWriteError("MP3 tag update failed.") }
 
-        case "m4a":
-            try await AudioConverter.tagM4A(
-                file:        item.url,
-                title:       item.title.isEmpty        ? nil : item.title,
-                artist:      item.artist.isEmpty       ? nil : item.artist,
-                album:       item.album.isEmpty        ? nil : item.album,
-                year:        item.yearRecorded.isEmpty ? nil : item.yearRecorded,
-                albumArtist: item.albumArtist.isEmpty  ? nil : item.albumArtist,
-                trackNumber: item.track.isEmpty        ? nil : item.track,
-                genre:       item.genre.isEmpty        ? nil : item.genre,
-                coverArt:    item.artworkURL
-            )
-
-        case "wav":
-            try await AudioConverter.tagWAV(
-                file:        item.url,
-                title:       item.title.isEmpty        ? nil : item.title,
-                artist:      item.artist.isEmpty       ? nil : item.artist,
-                album:       item.album.isEmpty        ? nil : item.album,
-                year:        item.yearRecorded.isEmpty ? nil : item.yearRecorded,
-                trackNumber: item.track.isEmpty        ? nil : item.track,
-                genre:       item.genre.isEmpty        ? nil : item.genre
-            )
+        case "m4a", "wav":
+            var values = item.tagValues
+            values.track = values.track.trimmingCharacters(in: .whitespaces)
+            values.yearRecorded = values.yearRecorded.trimmingCharacters(in: .whitespaces)
+            try await Task.detached {
+                try Tagger.writeReplacing(item.url, values, coverData: item.artworkData,
+                                          coverMime: item.artworkMime, clearArtwork: item.artworkCleared)
+            }.value
 
         default:
             throw TagWriteError("Unsupported file type: \(item.url.pathExtension.uppercased())")
@@ -664,8 +632,7 @@ struct ContentView: View {
     /// Applies the batch editor's values to `urls`: shows them in the editor right away, then writes the
     /// files one at a time and reports once all are done.
     private func applyBatch(_ urls: Set<URL>, _ batch: TagValues, _ image: NSImage?) {
-        let cover = image?.toJPEGData()
-        let coverURL = cover.flatMap(writeTempArtwork)  // one temp file for the whole batch
+        let cover = image?.toJPEGData()  // encoded once for the whole batch
 
         func overlay(_ item: inout FileMetadata) {
             var v = item.tagValues
@@ -680,7 +647,7 @@ struct ContentView: View {
             item.tagValues = v
             if let cover, let image {
                 item.artwork = image; item.artworkData = cover; item.artworkMime = "image/jpeg"
-                item.artworkURL = coverURL; item.artworkChanged = true; item.artworkCleared = false
+                item.artworkChanged = true; item.artworkCleared = false
             }
         }
 
@@ -704,7 +671,7 @@ struct ContentView: View {
                 // save made while the batch was running isn't undone).
                 var item = fileItems[i]
                 if let saved = item.savedValues { item.tagValues = saved }
-                item.artworkData = nil; item.artworkURL = nil; item.artworkMime = nil; item.artworkCleared = false
+                item.artworkData = nil; item.artworkMime = nil; item.artworkCleared = false
                 overlay(&item)
 
                 savingURLs.insert(url)
@@ -728,9 +695,11 @@ struct ContentView: View {
     private func markSaved(_ written: FileMetadata) {
         guard let i = fileItems.firstIndex(where: { $0.url == written.url }) else { return }
         fileItems[i].savedValues = written.tagValues
-        // Only clear the artwork flags if the artwork wasn't changed again while an async save was running
-        // (every new pick or paste writes to a fresh temp URL).
-        if fileItems[i].artworkURL == written.artworkURL && fileItems[i].artworkCleared == written.artworkCleared {
+        // Clear the artwork flags only if this save wrote the editor's artwork state (a batch without
+        // artwork doesn't) and it wasn't changed again while the save was running.
+        let current = fileItems[i]
+        if current.artworkVersion == written.artworkVersion, current.artworkCleared == written.artworkCleared,
+           current.artworkData == written.artworkData {
             fileItems[i].artworkChanged = false
             fileItems[i].artworkCleared = false
         }
@@ -739,7 +708,7 @@ struct ContentView: View {
     private func clearTags(for target: FileMetadata) {
         guard let idx = fileItems.firstIndex(where: { $0.url == target.url }) else { return }
         fileItems[idx].tagValues = TagValues()
-        fileItems[idx].artwork = nil; fileItems[idx].artworkURL = nil
+        fileItems[idx].artwork = nil
         fileItems[idx].artworkData = nil; fileItems[idx].artworkMime = nil
         fileItems[idx].artworkCleared = true
         fileItems[idx].artworkVersion += 1
@@ -780,7 +749,6 @@ struct ContentView: View {
             fileItems[idx].artwork = image
             fileItems[idx].artworkData = data
             fileItems[idx].artworkMime = imageMime(data)
-            fileItems[idx].artworkURL = writeTempArtwork(data)
             fileItems[idx].artworkChanged = true
             fileItems[idx].artworkVersion += 1
         }

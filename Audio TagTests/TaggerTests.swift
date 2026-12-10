@@ -79,15 +79,19 @@ struct TaggerTests {
 
     // MARK: - M4A and WAV
 
-    private let allFields = TagValues(title: "Don't \"Quote\" Me", artist: "Artist", album: "Album",
-                                      albumArtist: "Album Artist", track: "3/12", genre: "Rock",
-                                      yearRecorded: "2024", comment: "Comment")
+    private let quotedTitle = "Don't \"Quote\" Me"
+
+    private func writeAllFields(_ url: URL, cover: Data? = TestFiles.png) throws {
+        try Tagger.writeReplacing(url, title: quotedTitle, artist: "Artist", album: "Album",
+                                  albumArtist: "Album Artist", track: "3/12", year: "2024", genre: "Rock",
+                                  comment: "Comment", coverData: cover, coverMime: "image/png")
+    }
 
     /// Writes every field + artwork, reads them back, then clears everything.
     private func roundTrip(_ url: URL) throws {
-        try Tagger.writeReplacing(url, allFields, coverData: TestFiles.png, coverMime: "image/png", clearArtwork: false)
+        try writeAllFields(url)
         var tags = Tagger.read(url)
-        #expect(tags.title == allFields.title)
+        #expect(tags.title == quotedTitle)
         #expect(tags.artist == "Artist")
         #expect(tags.album == "Album")
         #expect(tags.albumArtist == "Album Artist")
@@ -97,8 +101,18 @@ struct TaggerTests {
         #expect(tags.comment == "Comment")
         #expect(Tagger.artwork(url) == TestFiles.png)
 
+        // nil leaves a field alone.
+        try Tagger.writeReplacing(url, title: "New", artist: nil, album: nil, albumArtist: nil,
+                                  track: nil, year: nil, genre: nil, comment: nil)
+        tags = Tagger.read(url)
+        #expect(tags.title == "New")
+        #expect(tags.artist == "Artist")
+        #expect(tags.track == 3)
+        #expect(Tagger.artwork(url) == TestFiles.png)
+
         // Blank fields clear (this used to be impossible for M4A/WAV), and artwork can be removed.
-        try Tagger.writeReplacing(url, TagValues(), coverData: nil, coverMime: nil, clearArtwork: true)
+        try Tagger.writeReplacing(url, title: "", artist: "", album: "", albumArtist: "", track: "", year: "",
+                                  genre: "", comment: "", clearArtwork: true)
         tags = Tagger.read(url)
         let texts = [tags.title, tags.artist, tags.album, tags.albumArtist, tags.genre, tags.comment]
         #expect(texts == Array(repeating: "", count: 6))
@@ -119,10 +133,10 @@ struct TaggerTests {
         try roundTrip(url)
 
         // Other apps (AVFoundation, which Apple Music and Finder use) see TagLib's M4A tags and cover too.
-        try Tagger.writeReplacing(url, allFields, coverData: TestFiles.png, coverMime: "image/png", clearArtwork: false)
+        try writeAllFields(url)
         let common = try await AVURLAsset(url: url).load(.commonMetadata)
         let title = try await common.first { $0.commonKey == .commonKeyTitle }?.load(.stringValue)
-        #expect(title == allFields.title)
+        #expect(title == quotedTitle)
         #expect(common.contains { $0.commonKey == .commonKeyArtwork })
     }
 
@@ -139,8 +153,20 @@ struct TaggerTests {
         let url = try TestFiles.wav(in: dir)
         func inode() throws -> Int { try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as! Int }
         let before = try inode()
-        try Tagger.writeReplacing(url, allFields, coverData: nil, coverMime: nil, clearArtwork: false)
+        try writeAllFields(url, cover: nil)
         let after = try inode()
         #expect(after != before)
+    }
+
+    @Test func failedWriteLeavesTheFileAlone() throws {
+        let dir = try TestFiles.folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("not audio.m4a")
+        let junk = Data("this is not an M4A file".utf8)
+        try junk.write(to: url)
+        #expect(throws: (any Error).self) { try writeAllFields(url) }
+        #expect(try Data(contentsOf: url) == junk)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.contains(".tmp.") }
+        #expect(leftovers.isEmpty)
     }
 }

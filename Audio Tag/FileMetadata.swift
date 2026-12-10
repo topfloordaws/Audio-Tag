@@ -76,6 +76,13 @@ func imageMime(_ data: Data) -> String {
     data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? "image/png" : "image/jpeg"
 }
 
+/// Cover art bytes ready to embed: PNG and JPEG as-is, anything else (HEIC, GIF, BMP, TIFF…) as JPEG.
+func embeddableCover(_ data: Data) -> Data? {
+    let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+    let isJPEG = data.starts(with: [0xFF, 0xD8, 0xFF])
+    return isPNG || isJPEG ? data : NSImage(data: data)?.toJPEGData()
+}
+
 struct TagWriteError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }

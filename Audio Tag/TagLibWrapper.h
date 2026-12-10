@@ -66,6 +66,9 @@ BOOL TLWriteTags(
 // The file's front cover (or first picture), or nil. Works for MP3, M4A and WAV.
 NSData * _Nullable TLReadArtwork(const char * _Nonnull path);
 
+// The audio length in milliseconds, or -1 if the file can't be parsed. Used to check a rewritten file.
+int TLAudioLengthMs(const char * _Nonnull path);
+
 #ifdef __cplusplus
 }
 #endif

@@ -32,6 +32,9 @@
 #import <fileref.h>
 #import <tpropertymap.h>
 #import <tvariant.h>
+#import <wavfile.h>
+#import <infotag.h>
+#import <mutex>
 
 using namespace TagLib;
 
@@ -167,6 +170,22 @@ AudioTags *TLReadAllTags(const char *path) {
 
 static const char *const kPicture = "PICTURE";
 
+// TagLib's MP4 and RIFF INFO code fills shared lookup tables on first use, which isn't thread-safe,
+// so the FileRef-based functions below run one at a time. (The MP3 functions above don't use them
+// and stay parallel.)
+static std::mutex fileRefMutex;
+
+/// A WAV keeps tags in both an ID3v2 chunk and a RIFF INFO chunk, and TagLib's FileRef returns only the
+/// first non-empty one. Merge them (ID3v2 wins) so fields that exist only in INFO aren't lost on save.
+static PropertyMap readProperties(FileRef &file) {
+    if (auto *wav = dynamic_cast<RIFF::WAV::File *>(file.file())) {
+        PropertyMap merged = wav->InfoTag()->properties();
+        for (const auto &[key, values] : wav->ID3v2Tag()->properties()) merged.replace(key, values);
+        return merged;
+    }
+    return file.properties();
+}
+
 static NSString *firstValue(const PropertyMap &props, const char *key) {
     PropertyMap::ConstIterator it = props.find(key);
     return (it == props.end() || it->second.isEmpty()) ? @"" : toNSString(it->second.front());
@@ -176,9 +195,10 @@ AudioTags *TLReadTags(const char *path) {
     AudioTags *tags = [[AudioTags alloc] init];
     tags.title = tags.artist = tags.album = tags.albumArtist = tags.genre = tags.comment = @"";
 
-    FileRef file(path);
+    std::lock_guard<std::mutex> lock(fileRefMutex);
+    FileRef file(path, false);
     if (file.isNull()) return tags;
-    PropertyMap props = file.properties();
+    PropertyMap props = readProperties(file);
 
     tags.title = firstValue(props, "TITLE");
     tags.artist = firstValue(props, "ARTIST");
@@ -207,10 +227,11 @@ BOOL TLWriteTags(
     const char *coverMimeType,
     BOOL        clearArtwork
 ) {
-    FileRef file(path);
+    std::lock_guard<std::mutex> lock(fileRefMutex);
+    FileRef file(path, false);
     if (file.isNull()) return NO;
 
-    PropertyMap props = file.properties();
+    PropertyMap props = readProperties(file);
     auto apply = [&props](const char *key, const char *value) {
         if (!value) return;
         if (value[0] == '\0') props.erase(key);
@@ -241,7 +262,8 @@ BOOL TLWriteTags(
 }
 
 NSData *TLReadArtwork(const char *path) {
-    FileRef file(path);
+    std::lock_guard<std::mutex> lock(fileRefMutex);
+    FileRef file(path, false);
     if (file.isNull()) return nil;
     List<VariantMap> pictures = file.complexProperties(kPicture);
     if (pictures.isEmpty()) return nil;
@@ -253,5 +275,12 @@ NSData *TLReadArtwork(const char *path) {
     }
     ByteVector data = chosen.value("data").toByteVector();
     return data.isEmpty() ? nil : [NSData dataWithBytes:data.data() length:data.size()];
+}
+
+int TLAudioLengthMs(const char *path) {
+    std::lock_guard<std::mutex> lock(fileRefMutex);
+    FileRef file(path, true, AudioProperties::Accurate);
+    if (file.isNull() || !file.audioProperties()) return -1;
+    return file.audioProperties()->lengthInMilliseconds();
 }
 

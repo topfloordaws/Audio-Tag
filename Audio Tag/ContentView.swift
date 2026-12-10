@@ -529,10 +529,8 @@ struct ContentView: View {
             // Ensure we relinquish the permission when done
             defer { picked.stopAccessingSecurityScopedResource() }
 
-            guard let raw = try? Data(contentsOf: picked), let img = NSImage(data: raw) else { return }
-            // ID3 and MP4 cover art should be PNG or JPEG; convert anything else (HEIC, GIF, TIFF...) to JPEG.
-            let isPNGOrJPEG = [UTType.png, .jpeg].contains { UTType(filenameExtension: picked.pathExtension)?.conforms(to: $0) == true }
-            guard let data = isPNGOrJPEG ? raw : img.toJPEGData() else { return }
+            guard let raw = try? Data(contentsOf: picked), let img = NSImage(data: raw),
+                  let data = embeddableCover(raw) else { return }
             fileItems[idx].artwork        = img
             fileItems[idx].artworkData    = data
             fileItems[idx].artworkMime    = imageMime(data)
@@ -577,32 +575,43 @@ struct ContentView: View {
         duration = 0
     }
 
-    /// Writes `item`'s tags to its file, off the main thread. All fields are written as shown:
-    /// an empty field clears that tag.
+    /// Writes `item`'s changed fields to its file, off the main thread. A field emptied in the editor clears
+    /// that tag; unchanged fields aren't rewritten, so values the editor shows simplified (e.g. track "3/12"
+    /// shown as 3, date "2024-05-01" as 2024, several artists) stay intact in the file.
     private func writeTags(_ item: FileMetadata) async throws {
+        let new = item.tagValues
+        func changed(_ keyPath: KeyPath<TagValues, String>) -> String? {
+            item.savedValues?[keyPath: keyPath] == new[keyPath: keyPath] ? nil : new[keyPath: keyPath]
+        }
+        let track = changed(\.track)?.trimmingCharacters(in: .whitespaces)
+        let year = changed(\.yearRecorded)?.trimmingCharacters(in: .whitespaces)
         // Don't save (or show as saved) a track/year that can't be stored as a number.
-        guard let track = tagNumber(item.track), let year = tagNumber(item.yearRecorded, max: 9999) else {
+        let trackNumber = track.map { tagNumber($0, max: 65535) }
+        let yearNumber = year.map { tagNumber($0, max: 9999) }
+        if trackNumber == .some(nil) || yearNumber == .some(nil) {
             throw TagWriteError("Track and Year must be numbers (Track can also be like 3/12). Nothing was saved.")
         }
         switch item.url.pathExtension.lowercased() {
         case "mp3":
             let ok = await Task.detached {
                 Tagger.writeMP3(
-                    path: item.url.path, title: item.title, artist: item.artist, album: item.album,
-                    albumArtist: item.albumArtist, track: track, year: year, genre: item.genre,
-                    comment: item.comment, coverData: item.artworkData, coverMime: item.artworkMime,
+                    path: item.url.path, title: changed(\.title), artist: changed(\.artist),
+                    album: changed(\.album), albumArtist: changed(\.albumArtist),
+                    track: trackNumber ?? nil, year: yearNumber ?? nil, genre: changed(\.genre),
+                    comment: changed(\.comment), coverData: item.artworkData, coverMime: item.artworkMime,
                     clearArtwork: item.artworkCleared
                 )
             }.value
             if !ok { throw TagWriteError("MP3 tag update failed.") }
 
         case "m4a", "wav":
-            var values = item.tagValues
-            values.track = values.track.trimmingCharacters(in: .whitespaces)
-            values.yearRecorded = values.yearRecorded.trimmingCharacters(in: .whitespaces)
             try await Task.detached {
-                try Tagger.writeReplacing(item.url, values, coverData: item.artworkData,
-                                          coverMime: item.artworkMime, clearArtwork: item.artworkCleared)
+                try Tagger.writeReplacing(
+                    item.url, title: changed(\.title), artist: changed(\.artist), album: changed(\.album),
+                    albumArtist: changed(\.albumArtist), track: track, year: year, genre: changed(\.genre),
+                    comment: changed(\.comment), coverData: item.artworkData, coverMime: item.artworkMime,
+                    clearArtwork: item.artworkCleared
+                )
             }.value
 
         default:
@@ -715,15 +724,15 @@ struct ContentView: View {
         applyTags(to: fileItems[idx])
     }
 
-    /// Parses a track/year field for MP3 writing: blank → 0 (clear), "3" or "3/12" → 3,
-    /// anything else (e.g. "/12", "3/x", "abc", negatives, above `max`) → nil (rejected).
-    private func tagNumber(_ text: String, max: Int32 = .max) -> Int? {
+    /// Parses a track/year field: blank → 0 (clear), "3" or "3/12" → 3, anything else (e.g. "/12",
+    /// "3/x", "abc", negatives, numbers above `max`) → nil (rejected).
+    private func tagNumber(_ text: String, max: Int) -> Int? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return 0 }
         let parts = trimmed.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count <= 2, let n = Int32(parts[0]), n >= 0, n <= max else { return nil }
-        if parts.count == 2, Int(parts[1]) == nil { return nil }
-        return Int(n)
+        guard parts.count <= 2, let n = Int(parts[0]), (0...max).contains(n) else { return nil }
+        if parts.count == 2 { guard let total = Int(parts[1]), (0...max).contains(total) else { return nil } }
+        return n
     }
 
     /// Copies the row's tags and artwork. Loads the artwork from the file if it isn't loaded yet
@@ -735,7 +744,7 @@ struct ContentView: View {
             var meta = item
             // Pending picked/pasted artwork is in artworkData; otherwise take the file's own (original bytes).
             if meta.artworkData == nil && !item.artworkCleared {
-                meta.artworkData = await Self.embeddedArtwork(item.url)
+                meta.artworkData = await Self.embeddedArtwork(item.url).flatMap(embeddableCover)
             }
             meta.artworkMime = meta.artworkData.map(imageMime)
             if generation == copyGeneration { copiedTags = meta }
